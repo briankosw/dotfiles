@@ -9,6 +9,35 @@ rex.bind("ctrl+l", "pane.focus", { direction = "right", wrap = false })
 
 rex.bind("ctrl+a>z", "pane.zoom")
 
+rex.bind("cmd+shift+f", function()
+	local view = assert(rex.session.view({}))
+	for _, tab in ipairs(view.windows or {}) do
+		if tab.window_id == view.active_window_id then
+			for i = #tab.layers, 1, -1 do
+				local layer = tab.layers[i]
+				if layer.kind == "floating" then
+					local restore = layer.state == "minimized"
+					assert(rex.session.set_layer_state({
+						layer_id = layer.layer_id,
+						state = restore and "normal" or "minimized",
+						focus = restore,
+					}))
+					return true
+				end
+			end
+
+			assert(rex.session.new_layer({
+				window_id = tab.window_id,
+				bounds = { 0.15, 0.15, 0.70, 0.70 },
+				layout = rex.layout.block({ flavor = "com.superlogical.terminal.shell" }),
+				focus = true,
+			}))
+			return true
+		end
+	end
+	return false
+end)
+
 rex.action({
 	name = "open_github_repo",
 	title = "Open GitHub Repository",
