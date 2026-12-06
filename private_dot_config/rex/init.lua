@@ -39,6 +39,47 @@ rex.bind("cmd+shift+f", function()
 end)
 
 rex.action({
+	name = "new_agent_session",
+	title = "New Agent Session…",
+	run = function()
+		local agent, reason, detail = rex.ui.pick({
+			title = "New Agent Session",
+			items = {
+				{ id = "codex", title = "Codex" },
+				{ id = "claude", title = "Claude" },
+				{ id = "agy", title = "Antigravity" },
+			},
+		})
+		if not agent then
+			if reason == "cancelled" or reason == "timeout" then
+				return
+			end
+			error(detail or ("Rex could not open the agent picker (" .. reason .. ")."), 0)
+		end
+
+		local found = assert(rex.exec({ "/bin/zsh", "-lc", 'whence -p -- "$1"', "rex", agent }))
+		if not found.ok then
+			error("The " .. agent .. " command is unavailable on the login shell's PATH.", 0)
+		end
+
+		local session = assert(rex.call("session.create", {
+			initial_windows = {
+				{
+					window_label = agent == "agy" and "Antigravity" or agent:gsub("^%l", string.upper),
+					layout = rex.layout.block({
+						flavor = "com.superlogical.terminal.shell",
+						options = { shell = "/bin/zsh", command = { agent } },
+					}),
+				},
+			},
+		}))
+		rex.client.queue("session.select", { session_id = session.session_id })
+	end,
+})
+
+rex.bind("shift+cmd+n", "new_agent_session")
+
+rex.action({
 	name = "open_github_repo",
 	title = "Open GitHub Repository",
 	run = function()
