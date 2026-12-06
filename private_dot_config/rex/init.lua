@@ -8,3 +8,50 @@ rex.bind("ctrl+k", "pane.focus", { direction = "up", wrap = false })
 rex.bind("ctrl+l", "pane.focus", { direction = "right", wrap = false })
 
 rex.bind("ctrl+a>z", "pane.zoom")
+
+rex.action({
+	name = "open_github_repo",
+	title = "Open GitHub Repository",
+	run = function()
+		local terminal = "com.superlogical.terminal"
+		local reported = rex.block.call(terminal, "pwd", {})
+		local cwd = reported and reported.pwd
+		if cwd and cwd:match("^file://") then
+			cwd = cwd:match("^file://[^/]*(/.*)$")
+			if cwd then
+				cwd = cwd:gsub("%%(%x%x)", function(byte)
+					return string.char(tonumber(byte, 16))
+				end)
+			end
+		end
+		if not cwd or cwd == "" then
+			local process = rex.block.call(terminal, "process", {})
+			local foreground = process and process.foreground
+			cwd = foreground and foreground.cwd
+		end
+		if not cwd or cwd == "" then
+			error("Rex could not determine the focused terminal's working directory.", 0)
+		end
+
+		local remote, err = rex.exec({ "git", "remote", "get-url", "origin" }, { cwd = cwd })
+		if not remote then
+			error(err, 0)
+		end
+		if not remote.ok then
+			error("The focused directory has no Git origin remote.", 0)
+		end
+
+		local origin = remote.stdout:gsub("%s+$", "")
+		local repo = origin:match("^https://github%.com/(.+)$")
+			or origin:match("^git@github%.com:(.+)$")
+			or origin:match("^ssh://git@github%.com/(.+)$")
+		repo = repo and repo:gsub("/$", ""):gsub("%.git$", "")
+		if not repo or not repo:match("^[%w%-]+/[%w%._%-]+$") then
+			error("The origin remote does not point to a GitHub.com repository.", 0)
+		end
+
+		rex.client.queue("client.url.open", { url = "https://github.com/" .. repo })
+	end,
+})
+
+rex.bind("ctrl+a>g", "open_github_repo")
